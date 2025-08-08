@@ -29,6 +29,9 @@
 #include "EventAction.hh"
 #include "PhysicsList.hh"
 #include "RunAction.hh"
+#include "ICRP110PhantomVisAction.hh"
+#include "ParallelWorldTumor.hh"
+#include "G4ParallelWorldPhysics.hh"
 
 #include "G4VisExecutive.hh"
 #include "G4UIExecutive.hh"
@@ -67,8 +70,22 @@ int main(int argc,char** argv) {
   std::string seedAndTime = ss.str() + "_" + std::to_string(seed);
   
   G4RunManager * runManager = new G4RunManager;
-  runManager->SetUserInitialization(new DetectorConstruction);
-  runManager->SetUserInitialization(new PhysicsList);
+
+  auto userConstruction = new DetectorConstruction;
+  G4String worldName = "TumorWorld";
+  G4bool overwriteMaterial = true;
+  userConstruction->RegisterParallelWorld(new ParallelWorldTumor(worldName));
+  runManager->SetUserInitialization(userConstruction);
+
+  G4VModularPhysicsList * physicsList = new PhysicsList;
+  physicsList->RegisterPhysics(new G4ParallelWorldPhysics(worldName, overwriteMaterial));
+  runManager->SetUserInitialization(physicsList);
+
+  G4VisManager* visManager = nullptr;
+  visManager = new G4VisExecutive;
+  visManager->RegisterRunDurationUserVisAction
+  ("phantom", new ICRP110PhantomVisAction(userConstruction));
+  visManager->Initialize();
   
   G4int evNumber(0); 
 
@@ -79,11 +96,9 @@ int main(int argc,char** argv) {
   
   runManager->Initialize(); 
   G4UImanager* UImanager = G4UImanager::GetUIpointer();
-  G4VisManager* visManager = nullptr;
-   
+  
   if (ui) {
-    visManager = new G4VisExecutive;
-    visManager->Initialize();
+
     UImanager->ApplyCommand("/control/execute vis.mac");
     ui->SessionStart();
     delete ui;
